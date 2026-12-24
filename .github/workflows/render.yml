@@ -13,33 +13,13 @@ name: Render THE LAST HEIR - Episode 1 (Uzbek, 9:16)
 
 on:
   workflow_dispatch:
-    inputs:
-      preset:
-        description: "Render quality (preview = fast check, standard = 720x1280 upscaled, high = native 1080x1920)"
-        type: choice
-        default: standard
-        options:
-          - preview
-          - standard
-          - high
-      mode:
-        description: "full = render the whole episode, stills_only = only render one frame per shot to check framing"
-        type: choice
-        default: full
-        options:
-          - full
-          - stills_only
-      allow_silent_voices:
-        description: "If Uzbek TTS is unreachable, continue with subtitles only instead of failing"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
 
 env:
   BPY_VERSION: "4.5.18"
-  PRESET: ${{ inputs.preset || 'standard' }}
+  PRESET: standard
   CHUNKS: "40"
   LIBGL_ALWAYS_SOFTWARE: "1"
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
@@ -53,6 +33,12 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+
+      - name: Unpack project ZIP
+        run: |
+          if ls ./*.zip >/dev/null 2>&1; then unzip -qo ./*.zip -x '.github/*'; fi
+          test -f scripts/render_video.py
+          test -f assets/audio/phonk.m4a
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -71,7 +57,7 @@ jobs:
 
       - name: Generate Uzbek dialogue, lip-sync envelopes, subtitles and final audio mix
         run: |
-          python scripts/assemble_audio.py --tts edge ${{ inputs.allow_silent_voices && '--allow-silent' || '' }}
+          python scripts/assemble_audio.py --tts edge
 
       - name: Upload audio + subtitles for the render jobs
         uses: actions/upload-artifact@v4
@@ -85,63 +71,9 @@ jobs:
           retention-days: 14
 
   # ------------------------------------------------------------------------------------------------
-  stills:
-    name: Build 3D stage, export .blend assets, render one frame per shot
-    needs: prepare
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - name: Check out project
-        uses: actions/checkout@v4
-
-      - name: Download audio timing (lip-sync)
-        uses: actions/download-artifact@v4
-        with:
-          name: audio-build
-          path: build
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-
-      - name: Install Blender (official bpy module) and headless OpenGL
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg xvfb libgl1 libegl1 libgl1-mesa-dri libxkbcommon0 \
-            libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libice6 libxext6 fonts-dejavu-core
-          pip install "bpy==${BPY_VERSION}"
-          python -c "import bpy; print(bpy.app.version_string)"
-
-      - name: Export reusable .blend assets (characters with rigs, palace, corridor, space)
-        run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24" python scripts/generate_assets.py --out build/assets
-
-      - name: Render framing stills (one per shot, preview quality)
-        run: |
-          xvfb-run -a -s "-screen 0 1280x1024x24" python scripts/render_video.py --mode stills --preset preview --out build/stills
-
-      - name: Upload 3D assets
-        uses: actions/upload-artifact@v4
-        with:
-          name: 3d-assets-blend
-          path: build/assets
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Upload framing stills
-        uses: actions/upload-artifact@v4
-        with:
-          name: framing-stills
-          path: build/stills
-          if-no-files-found: error
-          retention-days: 14
-
-  # ------------------------------------------------------------------------------------------------
   render:
     name: Render part ${{ matrix.chunk }}
-    needs: [prepare, stills]
-    if: ${{ (inputs.mode || 'full') == 'full' }}
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 355
     strategy:
@@ -152,6 +84,12 @@ jobs:
     steps:
       - name: Check out project
         uses: actions/checkout@v4
+
+      - name: Unpack project ZIP
+        run: |
+          if ls ./*.zip >/dev/null 2>&1; then unzip -qo ./*.zip -x '.github/*'; fi
+          test -f scripts/render_video.py
+          test -f assets/audio/phonk.m4a
 
       - name: Download audio timing (lip-sync)
         uses: actions/download-artifact@v4
@@ -214,11 +152,17 @@ jobs:
       - name: Check out project
         uses: actions/checkout@v4
 
+      - name: Unpack project ZIP
+        run: |
+          if ls ./*.zip >/dev/null 2>&1; then unzip -qo ./*.zip -x '.github/*'; fi
+          test -f scripts/render_video.py
+          test -f assets/audio/phonk.m4a
+
       - name: Install FFmpeg and fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
-          pip install pillow
+          pip install pillow pyyaml
 
       - name: Download audio and subtitles
         uses: actions/download-artifact@v4
