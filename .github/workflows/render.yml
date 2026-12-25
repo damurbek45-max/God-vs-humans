@@ -22,7 +22,12 @@ jobs:
           LIBGL_ALWAYS_SOFTWARE: "1"
           GALLIUM_DRIVER: llvmpipe
         run: |
-          unzip -qo render.zip
+          Z=""
+          while IFS= read -r f; do
+            if unzip -l "$f" | grep -q ' scripts/render_video.py$'; then Z="$f"; break; fi
+          done < <(find . -iname '*.zip')
+          if [ -z "$Z" ]; then echo "::error::render.zip topilmadi. ZIP faylni repoga yuklang. Repodagi fayllar:"; ls -la; exit 1; fi
+          unzip -qo "$Z"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg xvfb libgl1 libegl1 libgl1-mesa-dri libxkbcommon0 libxi6 libxxf86vm1 libxfixes3 libxrender1 libsm6 libice6 libxext6 fonts-dejavu-core
           pip install bpy==4.5.18 numpy pyyaml pillow
@@ -46,7 +51,12 @@ jobs:
           merge-multiple: true
       - name: Join into one MP4
         run: |
-          unzip -qo render.zip
+          Z=""
+          while IFS= read -r f; do
+            if unzip -l "$f" | grep -q ' scripts/render_video.py$'; then Z="$f"; break; fi
+          done < <(find . -iname '*.zip')
+          if [ -z "$Z" ]; then echo "::error::render.zip topilmadi. ZIP faylni repoga yuklang. Repodagi fayllar:"; ls -la; exit 1; fi
+          unzip -qo "$Z"
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg fonts-dejavu-core
           python3 -m pip install pyyaml || sudo apt-get install -y python3-yaml
